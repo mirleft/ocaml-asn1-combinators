@@ -181,9 +181,11 @@ let rec tag : type a. a -> a asn -> tag = fun a -> function
   | Prim p             -> tag_of_p p
 
 
-type error = [ `Parse of string ] (* XXX finer-grained *)
+type error = [ `Parse of string | `Eof of string ] (* XXX finer-grained *)
 
-let pp_error ppf (`Parse err) = pf ppf "Parse error: %s" err
+let pp_error ppf = function
+  | `Parse err -> pf ppf "Parse error: %s" err
+  | `Eof err -> pf ppf "Unexpected eof: %s" err
 
 exception Ambiguous_syntax
 exception Parse_error of error

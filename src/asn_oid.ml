@@ -15,7 +15,7 @@ let (<|) (Oid (v1, v2, vs)) vn =
 
 let (<||) (Oid (v1, v2, vs)) vs' =
   let f v = if v < 0 then invalid_arg "OID.(<||): negative component: %d" v in
-  List.iter f vs;
+  List.iter f vs';
   Oid (v1, v2, vs @ vs')
 
 let base v1 v2 =

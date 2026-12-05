@@ -416,6 +416,27 @@ let () = Alcotest.run ~and_exit:false "BER" [
   (* invert certs *)
 ]
 
+let negative_oid () =
+  match Asn.OID.(base 2 5 <|| [ -1 ]) with
+  | _ -> Alcotest.fail "expected a failure"
+  | exception _ -> ()
+
+let negative_oid2 () =
+  match Asn.OID.of_nodes 2 5 [ -1 ] with
+  | Some _ -> Alcotest.fail "expected a failure"
+  | None -> ()
+
+let negative_oid3 () =
+  match Asn.OID.of_string "2.5.-1" with
+  | Some _ -> Alcotest.fail "expected a failure"
+  | None -> ()
+
+let regression = "Regression", [
+  "OID negative in <||", `Quick, negative_oid;
+  "OID negative in of_nodes", `Quick, negative_oid2;
+  "OID negative in of_string", `Quick, negative_oid3;
+]
+
 let () = Alcotest.run "DER" [
   (* accepts_eq "value samples" Asn.der cases; *)
   rejects "- BER antisamples" Asn.der anticases;
@@ -424,4 +445,5 @@ let () = Alcotest.run "DER" [
   inverts1 "inv" Asn.der cases;
   (* invert certs *)
   (* injectivity *)
+  regression;
 ]

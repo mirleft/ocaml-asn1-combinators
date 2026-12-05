@@ -440,11 +440,19 @@ let bit_flags () =
   | Error _ -> ()
   | Ok _ -> Alcotest.fail "expected a failure"
 
+let bit_string_unused_not_0 () =
+  (* DER bit string must have the unused bits all zero! *)
+  let c = Asn.codec Asn.der Asn.S.bit_string in
+  match Asn.decode c (Ohex.decode "030207ff") with
+  | Error _ -> ()
+  | Ok _ -> Alcotest.fail "expected a failure"
+
 let regression = "Regression", [
   "OID negative in <||", `Quick, negative_oid;
   "OID negative in of_nodes", `Quick, negative_oid2;
   "OID negative in of_string", `Quick, negative_oid3;
   "bit flags", `Quick, bit_flags;
+  "bit string unused 0", `Quick, bit_string_unused_not_0;
 ]
 
 let () = Alcotest.run "DER" [

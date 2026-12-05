@@ -218,7 +218,9 @@ let bit_string_flags (type a) (xs : (int * a) list) =
     let r = ref [] in
     bits |> Array.iteri (fun i -> function
     | false -> ()
-    | true -> try r := M2.find i ixa :: !r with Not_found -> ());
+    | true ->
+      try r := M2.find i ixa :: !r with
+        Not_found -> parse_error "BIT STRING: unknown bit: %u" i);
     List.sort cmp !r
   and g es =
     let arr = Array.make n false in
@@ -226,8 +228,15 @@ let bit_string_flags (type a) (xs : (int * a) list) =
     List.iter register es;
     arr
   in
-  map f g bit_string
-
+  let random () =
+    let rec go () =
+      let arr = Prim.Bits.to_array (Prim.Bits.random ()) in
+      try f arr with
+      | Parse_error _ -> go ()
+    in
+    go ()
+  in
+  map ~random f g bit_string
 
 let single a   = Last a
 and ( @) a b   = Pair (a, b)

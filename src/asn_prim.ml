@@ -7,7 +7,7 @@ module Writer = Asn_writer
 
 module type Prim = sig
   type t
-  val of_octets  : string -> t
+  val of_octets  : strict:bool -> string -> t
   val to_writer  : t -> Writer.t
   val random     : unit -> t
 end
@@ -61,7 +61,7 @@ module Boolean : Prim with type t = bool = struct
 
   type t = bool
 
-  let of_octets buf =
+  let of_octets ~strict:_ buf =
     if String.length buf = 1 then
       (* XXX DER check *)
       String.get_uint8 buf 0 <> 0x00
@@ -76,7 +76,7 @@ module Null : Prim with type t = unit = struct
 
   type t = unit
 
-  let of_octets buf =
+  let of_octets ~strict:_ buf =
     if String.length buf <> 0 then
       parse_error "NULL: %a" pp_octets buf
 
@@ -89,7 +89,7 @@ module Integer : Prim_s with type t = string = struct
 
   type t = string
 
-  let of_octets buf =
+  let of_octets ~strict:_ buf =
     match String.length buf with
     | 0 -> parse_error "INTEGER: length 0"
     | 1 -> buf
@@ -125,7 +125,7 @@ module Gen_string : Prim_s with type t = string = struct
 
   type t = string
 
-  let of_octets x = x
+  let of_octets ~strict:_ x = x
 
   let to_writer = Writer.of_octets
 
@@ -139,7 +139,7 @@ module Octets : Prim_s with type t = string = struct
 
   type t = string
 
-  let of_octets buf = buf
+  let of_octets ~strict:_ buf = buf
 
   let to_writer = Writer.of_octets
 
@@ -164,12 +164,16 @@ struct
 
   type t = int * string
 
-  let of_octets buf =
+  let of_octets ~strict buf =
     let n = String.length buf in
     if n = 0 then parse_error "BITS" else
     let unused = String.get_uint8 buf 0 in
-    if n = 1 && unused > 0 || unused > 7 then parse_error "BITS" else
-    unused, Octets.of_octets (String.sub buf 1 (String.length buf - 1))
+    if n = 1 && unused > 0 || unused > 7 then
+      parse_error "BITS"
+    else if strict && String.get_uint8 buf (String.length buf - 1) land (1 lsl unused - 1) <> 0 then
+      parse_error "BITS"
+    else
+      unused, Octets.of_octets ~strict (String.sub buf 1 (String.length buf - 1))
 
   let to_writer (unused, buf) =
     let size = String.length buf in
@@ -240,7 +244,7 @@ module OID = struct
     match Int64.to_nat_checked n with
       Some n -> (n, i) | _ -> parse_error "OID: component out of range"
 
-  let of_octets buf =
+  let of_octets ~strict:_ buf =
     let rec components buf i = function
       0 -> []
     | n -> let (c, i') = int_chain buf i n in

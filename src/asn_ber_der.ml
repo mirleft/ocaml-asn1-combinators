@@ -181,19 +181,19 @@ module R = struct
 
   let string_like (type a) c t (module P : Prim.Prim_s with type t = a) =
     let rec p = function
-      | G.Prim (t1, bs) when Tag.equal t t1 -> P.of_octets bs
+      | G.Prim (t1, bs) when Tag.equal t t1 -> P.of_octets ~strict:c.strict bs
       | G.Cons (t1, gs) when Tag.equal t t1 && not c.strict ->
           P.concat (List.map p gs)
       | g -> err_type t g in
     p
 
   let c_prim : type a. config -> tag -> a prim -> G.t -> a = fun c tag -> function
-    | Bool       -> primitive tag Prim.Boolean.of_octets
-    | Int        -> primitive tag Prim.Integer.of_octets
+    | Bool       -> primitive tag (Prim.Boolean.of_octets ~strict:c.strict)
+    | Int        -> primitive tag (Prim.Integer.of_octets ~strict:c.strict)
     | Bits       -> string_like c tag (module Prim.Bits)
     | Octets     -> string_like c tag (module Prim.Octets)
-    | Null       -> primitive tag Prim.Null.of_octets
-    | OID        -> primitive tag Prim.OID.of_octets
+    | Null       -> primitive tag (Prim.Null.of_octets ~strict:c.strict)
+    | OID        -> primitive tag (Prim.OID.of_octets ~strict:c.strict)
     | CharString -> string_like c tag (module Prim.Gen_string)
 
   let peek asn =

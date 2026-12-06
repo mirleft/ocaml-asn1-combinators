@@ -59,8 +59,9 @@ let inverts1 ?(iters = 1000) name enc cases =
     let f () =
       for _ = 1 to iters do
         let x = Asn.random asn in
-        Alcotest.check t "invert" (Ok (x, ""))
-          (Asn.decode codec (Asn.encode codec x))
+        let enc = Asn.encode codec x in
+        Alcotest.check t ("invert " ^ Ohex.encode enc) (Ok (x, ""))
+          (Asn.decode codec enc)
       done in
     (name, `Quick, f) in
   (name, tests)
@@ -280,8 +281,8 @@ let cases = [
   case_eq "bit flags"
     (Asn.S.bit_string_flags [(2, `A); (4, `C); (8, `B); (10, `E); (12, `D)])
 
-    [ [`A; `B; `C], "030304ffdf";
-      [`A; `B; `C; `D], "030303ffdf"; ];
+    [ [`A; `B; `C], "0303032880";
+      [`A; `B; `C; `D], "0303032888"; ];
 
   ( let open Asn.OID in
 
@@ -431,10 +432,19 @@ let negative_oid3 () =
   | Some _ -> Alcotest.fail "expected a failure"
   | None -> ()
 
+let bit_flags () =
+  let c = Asn.S.bit_string_flags [(0,`DigitalSignature);(5,`KeyCertSign)] in
+  let codec = Asn.codec Asn.ber c in
+  (* bit 0 and 7 are set *)
+  match Asn.decode codec (Ohex.decode "03020081") with
+  | Error _ -> ()
+  | Ok _ -> Alcotest.fail "expected a failure"
+
 let regression = "Regression", [
   "OID negative in <||", `Quick, negative_oid;
   "OID negative in of_nodes", `Quick, negative_oid2;
   "OID negative in of_string", `Quick, negative_oid3;
+  "bit flags", `Quick, bit_flags;
 ]
 
 let () = Alcotest.run "DER" [

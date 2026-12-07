@@ -66,9 +66,9 @@ let inverts1 ?(iters = 1000) name enc cases =
     (name, `Quick, f) in
   (name, tests)
 
-let time ?(frac=0) dtz =
+let time ?(frac = 0L) dtz =
   Ptime.(add_span (of_date_time dtz |> Option.get)
-    (Span.v (0, Int64.(mul (of_int frac) 1_000_000_000L))) |> Option.get)
+    (Span.v (0, frac)) |> Option.get)
 
 let cases = [
 
@@ -317,8 +317,7 @@ let cases = [
 
   ] ;
 
-  case_eq "generalized time" ~cmp:Ptime.equal ~pp:(Ptime.pp_human ~frac_s:3 ()) Asn.S.generalized_time [
-
+  case_eq "generalized time" ~cmp:Ptime.equal ~pp:(Ptime.pp_human ~frac_s:12 ()) Asn.S.generalized_time [
     ( time ((1991, 5, 6), ((16, 0, 0), 0)),
       "180a3139393130353036 3136");
     ( time ((1991, 5, 6), ((16, 0, 0), 0)),
@@ -329,16 +328,20 @@ let cases = [
       "18113139393130353036 31363435 2b30303135");
     ( time ((1991, 5, 6), ((16, 45, 40), -15 * 60)),
       "18133139393130353036 313634353430 2d30303135");
-    ( time ~frac:001 ((1991, 5, 6), ((16, 45, 40), -(10 * 3600 + 10 * 60))),
+    ( time ~frac:001_000_000_000L ((1991, 5, 6), ((16, 45, 40), 0)),
+      "18123139393130353036 313634353430 2e303031");
+    ( time ~frac:001_000_000_000L ((1991, 5, 6), ((16, 45, 40), -(10 * 3600 + 10 * 60))),
       "18173139393130353036 313634353430 2e303031 2d31303130");
     ( Ptime.min,
       "18173030303030313031 303030303030 2e303030 2b30303030");
     ( Ptime.(truncate ~frac_s:3 max),
       "18173939393931323331 323335393539 2e393939 2b30303030");
-    ( time ~frac:766 ((0452, 05, 15), ((00, 30, 56), 0)),
+    ( time ~frac:766_000_000_000L ((0452, 05, 15), ((00, 30, 56), 0)),
       "18133034353230353135 303033303536 2e3736365a");
-    ( time ~frac:234 ((0452, 05, 15), ((00, 30, 56), 0)),
+    ( time ~frac:234_000_000_000L ((0452, 05, 15), ((00, 30, 56), 0)),
       "18133034353230353135 303033303536 2e3233345a");
+    ( time ~frac:100_000_000_000L ((0452, 05, 15), ((00, 30, 56), 0)),
+      "18113034353230353135 303033303536 2e315a");
   ] ;
 
 ]
@@ -447,12 +450,19 @@ let bit_string_unused_not_0 () =
   | Error _ -> ()
   | Ok _ -> Alcotest.fail "expected a failure"
 
+let enc_gen_time () =
+  let c = Asn.codec Asn.der Asn.S.generalized_time in
+  Alcotest.(check string "Generalized time no trailing 0 for fractions"
+              (Ohex.decode "18113034353230353135 303033303536 2e315a")
+              (Asn.encode c (time ~frac:100_000_000_000L ((0452, 05, 15), ((00, 30, 56), 0)))))
+
 let regression = "Regression", [
   "OID negative in <||", `Quick, negative_oid;
   "OID negative in of_nodes", `Quick, negative_oid2;
   "OID negative in of_string", `Quick, negative_oid3;
   "bit flags", `Quick, bit_flags;
   "bit string unused 0", `Quick, bit_string_unused_not_0;
+  "encode generalized time", `Quick, enc_gen_time;
 ]
 
 let () = Alcotest.run "DER" [

@@ -36,11 +36,14 @@ let pp ppf (Oid (v1, v2, vs)) =
   (fun ppf -> List.iter (Format.fprintf ppf ".%d")) vs
 
 let of_string s =
-  let rec go ic =
-    if Scanf.Scanning.end_of_input ic then [] else
-      Scanf.bscanf ic ".%d%r" go (fun n ns -> n :: ns) in
-  try Scanf.sscanf s "%d.%d%r" go of_nodes
-  with End_of_file | Scanf.Scan_failure _ -> None
+  if String.for_all (function '.' | '0'..'9' -> true | _ -> false) s then
+    try
+      match List.map int_of_string (String.split_on_char '.' s) with
+      | n1 :: n2 :: ns -> of_nodes n1 n2 ns
+      | _ -> None
+    with Failure _ -> None
+  else
+    None
 
 let compare (Oid (v1, v2, vs)) (Oid (v1', v2', vs')) =
   let rec cmp (xs: int list) ys = match (xs, ys) with

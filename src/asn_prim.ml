@@ -311,17 +311,27 @@ module Time = struct
   let of_utc_time = Format.asprintf "%a" pp_utc_time
   and of_gen_time = Format.asprintf "%a" pp_gen_time
 
+  let string_to_int s ~off ~len =
+    let rec go acc idx =
+      if idx - len = off then
+        acc
+      else
+        let v =
+          match String.get s idx with
+          | '0' .. '9' as c -> Char.code c - 0x30
+          | _ -> parse_error "Expected a decimal character at offset %u: %S" idx s
+        in
+        go (acc * 10 + v) (succ idx)
+    in
+    go 0 off
+
   let two_digits ?(from = 0) ~range ~ctx s off =
     if String.length s - off >= 2 then
-      let nn = String.sub s off 2 in
-      match int_of_string_opt nn with
-      | Some n ->
-        if n >= from && n <= range then
-          n
-        else
-          parse_error "%s %d (0 - %d) out of range" ctx n range
-      | None ->
-        parse_error "%s %S not an integer value" ctx nn
+      let n = string_to_int s ~off ~len:2 in
+      if n >= from && n <= range then
+        n
+      else
+        parse_error "%s %d (0 - %d) out of range" ctx n range
     else
       parse_error "expected DD, got %S"
         (String.sub s off (String.length s - off))
@@ -353,13 +363,7 @@ module Time = struct
 
   let year s off =
     if String.length s - off >= 4 then
-      let nn = String.sub s off 4 in
-      if String.for_all (function '0'..'9' -> true | _ -> false) nn then
-        match int_of_string_opt nn with
-        | Some n -> n
-        | None -> parse_error "year %S not an integer value" nn
-      else
-        parse_error "year %S contains non-decimal characters" nn
+      string_to_int s ~off ~len:4
     else
       parse_error "expected YYYY, got %S"
         (String.sub s off (String.length s - off))

@@ -371,13 +371,19 @@ module Time = struct
     y, m, d
 
   let tz s off =
+    let all_consumed n =
+      if not (String.length s - off = n) then
+        parse_error "trailing bytes after timezone"
+    in
     if String.length s - off > 0 then
       match String.get s off with
-      | 'Z' -> 0
+      | 'Z' -> all_consumed 1; 0
       | '-' ->
+        all_consumed 5;
         let h, m = hh_mm s (off + 1) in
         -1 * ((3600 * h) + (60 * m))
       | '+' ->
+        all_consumed 5;
         let h, m = hh_mm s (off + 1) in
         (3600 * h) + (60 * m)
       | c ->

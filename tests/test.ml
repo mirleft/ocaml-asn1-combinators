@@ -456,6 +456,46 @@ let enc_gen_time () =
               (Ohex.decode "18113034353230353135 303033303536 2e315a")
               (Asn.encode c (time ~frac:100_000_000_000L ((0452, 05, 15), ((00, 30, 56), 0)))))
 
+let dec_gen_time () =
+  let bad_der = [
+    (* no minutes, seconds *)
+    "180b3139393130353036 31365a";
+    (* no seconds *)
+    "180d3139393130353036 313632325a";
+    (* no timezone *)
+    "180e3139393130353036 313632323131";
+    (* timezone is +0015 *)
+    "18133139393130353036 313632323131 2b30303135";
+    (* timezone is -0015 *)
+    "18133139393130353036 313632323131 2d30303135";
+    (* trailing 0 for fractional seconds *)
+    "18133030303030313031 303030303030 2e303030 5a";
+  ] in
+  let c = Asn.codec Asn.der Asn.S.generalized_time in
+  List.iteri (fun i x ->
+      match Asn.decode c (Ohex.decode x) with
+      | Error _ -> ()
+      | Ok _ -> Alcotest.failf "expected a failure %u" i)
+    bad_der
+
+let dec_utc_time () =
+  let bad_der = [
+    (* no seconds *)
+    "170b393130353036 313632325a";
+    (* no timezone *)
+    "170c393130353036 313632323131";
+    (* timezone is +0015 *)
+    "1711393130353036 313632323131 2b30303135";
+    (* timezone is -0015 *)
+    "1711393130353036 313632323131 2d30303135";
+  ] in
+  let c = Asn.codec Asn.der Asn.S.utc_time in
+  List.iteri (fun i x ->
+      match Asn.decode c (Ohex.decode x) with
+      | Error _ -> ()
+      | Ok _ -> Alcotest.failf "expected a failure %u" i)
+    bad_der
+
 let regression = "Regression", [
   "OID negative in <||", `Quick, negative_oid;
   "OID negative in of_nodes", `Quick, negative_oid2;
@@ -463,6 +503,8 @@ let regression = "Regression", [
   "bit flags", `Quick, bit_flags;
   "bit string unused 0", `Quick, bit_string_unused_not_0;
   "encode generalized time", `Quick, enc_gen_time;
+  "decode generalized time", `Quick, dec_gen_time;
+  "decode UTC time", `Quick, dec_utc_time;
 ]
 
 let () = Alcotest.run "DER" [

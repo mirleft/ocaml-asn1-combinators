@@ -61,10 +61,15 @@ module Boolean : Prim with type t = bool = struct
 
   type t = bool
 
-  let of_octets ~strict:_ buf =
+  let of_octets ~strict buf =
     if String.length buf = 1 then
-      (* XXX DER check *)
-      String.get_uint8 buf 0 <> 0x00
+      let v = String.get_uint8 buf 0 in
+      if strict && (v = 0xFF || v = 0x00) then
+        v = 0xFF
+      else if strict then
+        parse_error "BOOLEAN (DER): %u" v
+      else
+        v <> 0x00
     else parse_error "BOOLEAN: %a" pp_octets buf
 
   let to_writer b = Writer.of_byte (if b then 0xff else 0x00)

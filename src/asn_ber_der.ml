@@ -163,7 +163,7 @@ module R = struct
   module TM = Map.Make (Tag)
 
   module Cache = Asn_cache.Make ( struct
-    type 'a k = 'a asn endo
+    type 'a k = 'a asn endo * tag option
     type 'a v = G.t -> 'a
     let mapv = (&.)
   end )
@@ -212,7 +212,7 @@ module R = struct
       | Iso_with_strict (f, _, _, a) -> f (snd opt).strict &. go ?t a
       | Fix (fa, var) as fix ->
           let p = lazy (go ?t (fa fix)) in
-          Cache.intern (fst opt) var fa @@ fun g -> Lazy.force p g
+          Cache.intern (fst opt) var (fa, t) @@ fun g -> Lazy.force p g
       | Sequence s       -> constructed (t @? seq_tag) (c_seq s ~opt)
       | Sequence_of a    -> constructed (t @? seq_tag) (List.map (c_asn a ~opt))
       | Set s            -> constructed (t @? set_tag) (c_set s ~opt)
@@ -220,9 +220,12 @@ module R = struct
       | Implicit (t0, a) -> go ~t:(t @? t0) a
       | Explicit (t0, a) -> constructed (t @? t0) (c_explicit a ~opt)
       | Choice (a1, a2)  ->
-          let (p1, p2) = (c_asn a1 ~opt, c_asn a2 ~opt)
-          and accepts1 = peek a1 in
-          fun g -> if accepts1 g then L (p1 g) else R (p2 g)
+          (match t with
+            | Some t -> constructed t (c_explicit (Choice (a1, a2)) ~opt)
+            | None ->
+              let (p1, p2) = (c_asn a1 ~opt, c_asn a2 ~opt)
+              and accepts1 = peek a1 in
+              fun g -> if accepts1 g then L (p1 g) else R (p2 g))
       | Prim p -> c_prim (snd opt) (t @? tag_of_p p) p in
 
     go asn
@@ -401,13 +404,22 @@ module W = struct
         let n' = f a in
         if n <> n' then invalid_arg "Encode: length: expected %d, got %d" n n'
 
+  let rec choice : type a. a asn -> bool = function
+    | Iso (_, _, _, asn) -> choice asn
+    | Choice _ -> true
+    | _ -> false
+
   let rec encode : type a. conf -> tag option -> a -> a asn -> Writer.t
   = fun conf tag a -> function
 
     | Iso_with_strict (_, g, _, asn) -> encode conf tag (g a) asn
     | Iso (_, g, _, asn) -> encode conf tag (g a) asn
 
-    | Fix (fa, _) as fix -> encode conf tag a (fa fix)
+    | Fix (fa, _) as fix ->
+        let body = fa fix in
+        (match tag with
+         | Some t when choice body -> e_constructed t (encode conf None a body)
+         | _ -> encode conf tag a body)
 
     | Sequence asns ->
         e_constructed (tag @? seq_tag) (e_seq conf a asns)

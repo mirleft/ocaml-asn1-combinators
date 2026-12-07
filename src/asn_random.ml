@@ -38,7 +38,9 @@ and r_seq_of : type a. a asn -> a list = fun asn ->
 and r_asn : type a. a asn -> a = function
 
   | Iso (f, _, None, asn)   -> f @@ r_asn asn
+  | Iso_with_strict (f, _, None, asn)   -> f true @@ r_asn asn
   | Iso (_, _, Some rnd, _) -> rnd ()
+  | Iso_with_strict (_, _, Some rnd, _) -> rnd ()
 
   | Fix (f, _) as fix -> r_asn (f fix)
 

@@ -420,40 +420,46 @@ module Time = struct
     | _ ->
       parse_error "multiple fractional chars in %S (from %d)" s off
 
-  let utc_time_of_string s =
-    (* DER: seconds are not optional *)
-    (* DER: time zone must be Z *)
+  let utc_time_of_string strict s =
     let date = y2_m_d s 0 in
     let tz_start = tz_char s 6 in
     let time =
       if tz_start = 10 then
-        let h, m = hh_mm s 6 in
-        h, m, 0
+        if strict then
+          parse_error "UTCTime: missing seconds"
+        else
+          let h, m = hh_mm s 6 in
+          h, m, 0
       else if tz_start = 12 then
         hh_mm_ss s 6
       else
         parse_error "UTCTime: tz start not at 10 or 12 %S" s
     in
+    if strict && String.get s tz_start <> 'Z' then
+      parse_error "UTCTime: tz must be Z";
     let tz = tz s tz_start in
     match Ptime.of_date_time (date, (time, tz)) with
     | Some p -> p
     | None -> parse_error "UTCTime: out of range %S" s
 
-  let gen_time_of_string s =
-    (* DER: minutes and seconds are not optional *)
-    (* DER: time zone must be Z *)
-    (* DER: trailing zeroes for fractions are not allowed *)
+  let gen_time_of_string strict s =
     let date = y4_m_d s 0 in
     let tz_start = try tz_char s 8 with Parse_error _ -> String.length s in
     let frac_char = frac_char s 8 in
     let time_end = Int.min tz_start frac_char in
     let time =
       if time_end = 10 then
-        let hh = two_digits ~range:23 ~ctx:"hours" s 8 in
-        hh, 0, 0
+        if strict then
+          parse_error "GeneralizedTime: minutes and seconds must be provided"
+        else
+          let hh = two_digits ~range:23 ~ctx:"hours" s 8 in
+          hh, 0, 0
       else if time_end = 12 then
-        let hh, mm = hh_mm s 8 in
-        hh, mm, 0
+        if strict then
+          parse_error "GeneralizedTime: seconds must be provided"
+        else
+          let hh, mm = hh_mm s 8 in
+          hh, mm, 0
       else if time_end = 14 then
         hh_mm_ss s 8
       else
@@ -465,6 +471,8 @@ module Time = struct
         if tz_start > frac_start + 12 then
           parse_error "GeneralizedTime: more than 12 digits for fraction";
         let ps = String.sub s frac_start (tz_start - frac_start) in
+        if strict && String.get ps (String.length ps - 1) = '0' then
+          parse_error "GeneralizedTime: fractions have a trailing 0";
         let ps =
           let l = String.length ps in
           if l < 12 then ps ^ String.make (12 - l) '0' else ps
@@ -476,6 +484,8 @@ module Time = struct
       end else
         0L
     in
+    if strict && (String.length s = tz_start || String.get s tz_start <> 'Z') then
+      parse_error "GeneralizedTime: tz must be Z";
     let tz = if tz_start = String.length s then 0 else tz s tz_start in
     match Ptime.of_date_time (date, (time, tz)) with
     | None -> parse_error "GeneralizedTime: out of range: %S" s

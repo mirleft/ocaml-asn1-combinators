@@ -99,6 +99,7 @@ type 'a rand = unit -> 'a
 type _ asn =
 
   | Iso : ('a -> 'b) * ('b -> 'a) * 'b rand option * 'a asn -> 'b asn
+  | Iso_with_strict : (bool -> 'a -> 'b) * ('b -> 'a) * 'b rand option * 'a asn -> 'b asn
   | Fix : ('a asn -> 'a asn) * 'a Asn_cache.var -> 'a asn
 
   | Sequence    : 'a sequence -> 'a asn
@@ -152,6 +153,7 @@ let tag_of_p : type a. a prim -> tag =
 let rec tag_set : type a. a asn -> tags = function
 
   | Iso (_, _, _, asn) -> tag_set asn
+  | Iso_with_strict (_, _, _, asn) -> tag_set asn
   | Fix (f, _) as fix  -> tag_set (f fix)
 
   | Sequence    _ -> [ seq_tag ]
@@ -168,6 +170,7 @@ let rec tag_set : type a. a asn -> tags = function
 let rec tag : type a. a -> a asn -> tag = fun a -> function
 
   | Iso (_, g, _, asn) -> tag (g a) asn
+  | Iso_with_strict (_, g, _, asn) -> tag (g a) asn
   | Fix _ as fix       -> tag a fix
   | Sequence _         -> seq_tag
   | Sequence_of _      -> seq_tag
@@ -211,6 +214,7 @@ let validate asn =
 
   let rec check : type a. ?tag:tag -> FSet.t -> a asn -> unit =
     fun ?tag fs -> function
+    | Iso_with_strict (_, _, _, a)  -> check ?tag fs a
     | Iso (_, _, _, a)  -> check ?tag fs a
     | Fix (f, _) as fix ->
         if not (FSet.mem f fs) then check ?tag FSet.(add f fs) (f fix)

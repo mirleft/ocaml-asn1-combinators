@@ -279,8 +279,6 @@ end
 
 module Time = struct
 
-  let ps_per_ms = 1_000_000_000L
-
   let pp_tz ppf = function
     | 0  -> pf ppf "Z"
     | tz -> pf ppf "%c%02d%02d"
@@ -298,48 +296,203 @@ module Time = struct
       Ptime.to_date_time ~tz_offset_s:0 t in
     let pp_frac ppf t = match Ptime.(frac_s t |> Span.to_d_ps) with
       | (_, 0L) -> ()
-      | (_, f)  -> pf ppf ".%03Ld" Int64.(f / ps_per_ms) in
+      | (_, f)  ->
+        let ps = Format.sprintf "%012Lu" f in
+        let rec first_0 x =
+          if x = 1 then 1
+          else if String.get ps (x - 1) = '0' then first_0 (pred x)
+          else x
+        in
+        let zero = first_0 12 in
+        pf ppf ".%s" (String.sub ps 0 zero)
+    in
     pf ppf "%04d%02d%02d%02d%02d%02d%a%a" y m d hh mm ss pp_frac t pp_tz tz
 
   let of_utc_time = Format.asprintf "%a" pp_utc_time
   and of_gen_time = Format.asprintf "%a" pp_gen_time
 
-  let catch pname f s = try f s with
-  | End_of_file          -> parse_error "%s: unexpected end: %s" pname s
-  | Scanf.Scan_failure _ -> parse_error "%s: invalid format: %s" pname s
+  let string_to_int s ~off ~len =
+    let rec go acc idx =
+      if idx - len = off then
+        acc
+      else
+        let v =
+          match String.get s idx with
+          | '0' .. '9' as c -> Char.code c - 0x30
+          | _ -> parse_error "Expected a decimal character at offset %u: %S" idx s
+        in
+        go (acc * 10 + v) (succ idx)
+    in
+    go 0 off
 
-  (* XXX get rid of Scanf.
-   * - width specifiers are max-width only
-   * - %u is too lexically relaxed *)
+  let two_digits ?(from = 0) ~range ~ctx s off =
+    if String.length s - off >= 2 then
+      let n = string_to_int s ~off ~len:2 in
+      if n >= from && n <= range then
+        n
+      else
+        parse_error "%s %d (0 - %d) out of range" ctx n range
+    else
+      parse_error "expected DD, got %S"
+        (String.sub s off (String.length s - off))
 
-  let tz ic =
-    try Scanf.bscanf ic "%1[+-]%2u%2u%!" @@ fun sgn h m ->
-      (match sgn with "-" -> -1 | _ -> 1) * (3600 * h + 60 * m)
-    with _ -> Scanf.bscanf ic "Z" 0
+  let hh_mm s off =
+    let h = two_digits ~range:23 ~ctx:"hours" s off
+    and m = two_digits ~range:59 ~ctx:"minutes" s (off + 2)
+    in
+    h, m
 
-  let utc_time_of_string = catch "UTCTime" @@ fun s ->
-    Scanf.sscanf s "%2u%2u%2u%2u%2u%r%r%!"
-      (fun ic -> try Scanf.bscanf ic "%2u" id with _ -> 0) tz @@
-    fun y m d hh mm ss tz ->
-      let y  = (if y >= 50 then 1900 else 2000) + y in
-      let dt = ((y, m, d), ((hh, mm, ss), tz)) in
-      match Ptime.of_date_time dt with
-        Some t -> t | _ -> parse_error "UTCTime: out of range: %s" s
+  let hh_mm_ss s off =
+    let h, m = hh_mm s off
+    and s = two_digits ~range:60 ~ctx:"seconds" s (off + 4)
+    in
+    h, m, s
 
-  let gen_time_of_string = catch "GeneralizedTime" @@ fun s ->
-    let m_s_f ic =
-      try Scanf.bscanf ic "%2u%r" (fun ic ->
-        try Scanf.bscanf ic "%2u%r" (fun ic ->
-          try Scanf.bscanf ic ".%3u" @@ fun ms -> Int64.(of_int ms * ps_per_ms)
-          with _ -> 0L) @@ fun ss ms -> ss, ms
-        with _ -> 0, 0L) @@ fun mm ssms -> mm, ssms
-      with _ -> 0, (0, 0L) in
-    Scanf.sscanf s "%4u%2u%2u%2u%r%r%!" m_s_f (fun ic -> try tz ic with _ -> 0) @@
-    fun y m d hh (mm, (ss, ps)) tz ->
-      let dt = ((y, m, d), ((hh, mm, ss), tz)) in match
-        match Ptime.of_date_time dt with
-          Some t -> Ptime.(Span.v (0, ps) |> add_span t) | _ -> None
-      with Some t -> t | _ -> parse_error "GeneralizedTime: out of range: %s" s
+  let m_d s off =
+    let m = two_digits ~from:1 ~range:12 ~ctx:"month" s off
+    and d = two_digits ~from:1 ~range:31 ~ctx:"day" s (off + 2)
+    in
+    m, d
+
+  let y2_m_d s off =
+    let y = two_digits ~range:99 ~ctx:"year" s off
+    and m, d = m_d s (off + 2)
+    in
+    let y = (if y >= 50 then 1900 else 2000) + y in
+    y, m, d
+
+  let year s off =
+    if String.length s - off >= 4 then
+      string_to_int s ~off ~len:4
+    else
+      parse_error "expected YYYY, got %S"
+        (String.sub s off (String.length s - off))
+
+  let y4_m_d s off =
+    let y = year s off
+    and m, d = m_d s (off + 4)
+    in
+    y, m, d
+
+  let tz s off =
+    let all_consumed n =
+      if not (String.length s - off = n) then
+        parse_error "trailing bytes after timezone"
+    in
+    if String.length s - off > 0 then
+      match String.get s off with
+      | 'Z' -> all_consumed 1; 0
+      | '-' ->
+        all_consumed 5;
+        let h, m = hh_mm s (off + 1) in
+        -1 * ((3600 * h) + (60 * m))
+      | '+' ->
+        all_consumed 5;
+        let h, m = hh_mm s (off + 1) in
+        (3600 * h) + (60 * m)
+      | c ->
+        parse_error "unknown timezone offset character %C %S %u" c s off
+    else
+      parse_error "missing timezone"
+
+  let tz_char s off =
+    match
+      String.index_from_opt s off 'Z',
+      String.index_from_opt s off '+',
+      String.index_from_opt s off '-'
+    with
+    | None, None, None ->
+      parse_error "couldn't find tz char in %S (from %d)" s off
+    | Some a, None, None
+    | None, Some a, None
+    | None, None, Some a -> a
+    | _ ->
+      parse_error "multiple tz chars in %S (from %d)" s off
+
+  let frac_char s off =
+    match
+      String.index_from_opt s off ',',
+      String.index_from_opt s off '.'
+    with
+    | None, None -> Int.max_int
+    | Some a, None
+    | None, Some a -> a
+    | _ ->
+      parse_error "multiple fractional chars in %S (from %d)" s off
+
+  let utc_time_of_string strict s =
+    let date = y2_m_d s 0 in
+    let tz_start = tz_char s 6 in
+    let time =
+      if tz_start = 10 then
+        if strict then
+          parse_error "UTCTime: missing seconds"
+        else
+          let h, m = hh_mm s 6 in
+          h, m, 0
+      else if tz_start = 12 then
+        hh_mm_ss s 6
+      else
+        parse_error "UTCTime: tz start not at 10 or 12 %S" s
+    in
+    if strict && String.get s tz_start <> 'Z' then
+      parse_error "UTCTime: tz must be Z";
+    let tz = tz s tz_start in
+    match Ptime.of_date_time (date, (time, tz)) with
+    | Some p -> p
+    | None -> parse_error "UTCTime: out of range %S" s
+
+  let gen_time_of_string strict s =
+    let date = y4_m_d s 0 in
+    let tz_start = try tz_char s 8 with Parse_error _ -> String.length s in
+    let frac_char = frac_char s 8 in
+    let time_end = Int.min tz_start frac_char in
+    let time =
+      if time_end = 10 then
+        if strict then
+          parse_error "GeneralizedTime: minutes and seconds must be provided"
+        else
+          let hh = two_digits ~range:23 ~ctx:"hours" s 8 in
+          hh, 0, 0
+      else if time_end = 12 then
+        if strict then
+          parse_error "GeneralizedTime: seconds must be provided"
+        else
+          let hh, mm = hh_mm s 8 in
+          hh, mm, 0
+      else if time_end = 14 then
+        hh_mm_ss s 8
+      else
+        parse_error "GeneralizedTime: bad time end %u: %S" time_end s
+    in
+    let ps =
+      if frac_char < Int.max_int then begin
+        let frac_start = frac_char + 1 in
+        if tz_start > frac_start + 12 then
+          parse_error "GeneralizedTime: more than 12 digits for fraction";
+        let ps = String.sub s frac_start (tz_start - frac_start) in
+        if strict && String.get ps (String.length ps - 1) = '0' then
+          parse_error "GeneralizedTime: fractions have a trailing 0";
+        let ps =
+          let l = String.length ps in
+          if l < 12 then ps ^ String.make (12 - l) '0' else ps
+        in
+        match Int64.of_string_opt ps with
+        | Some ps -> ps
+        | None ->
+          parse_error "GeneralizedTime: fractions %S not an integer" ps
+      end else
+        0L
+    in
+    if strict && (String.length s = tz_start || String.get s tz_start <> 'Z') then
+      parse_error "GeneralizedTime: tz must be Z";
+    let tz = if tz_start = String.length s then 0 else tz s tz_start in
+    match Ptime.of_date_time (date, (time, tz)) with
+    | None -> parse_error "GeneralizedTime: out of range: %S" s
+    | Some p ->
+      match Ptime.(Span.v (0, ps) |> add_span p) with
+      | None -> parse_error "GeneralizedTime: unable to add fractions %S" s
+      | Some p -> p
 
   let date y m d = Ptime.of_date (y, m, d) |> Option.get
 
@@ -354,6 +507,6 @@ module Time = struct
       r_date ~start:(date 1950 1 1) ~fin:(date 2049 12 31)
 
   let gen_random () =
-    Ptime.truncate ~frac_s:3 @@
+    Ptime.truncate ~frac_s:12 @@
       r_date ~start:(date 0000 1 1) ~fin:(date 9999 12 31)
 end

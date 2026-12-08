@@ -208,6 +208,7 @@ module R = struct
 
     let rec go : type a. ?t:tag -> a asn -> G.t -> a = fun ?t -> function
       | Iso (f, _, _, a) -> f &. go ?t a
+      | Iso_with_strict (f, _, _, a) -> f (snd opt).strict &. go ?t a
       | Fix (fa, var) as fix ->
           let p = lazy (go ?t (fa fix)) in
           Cache.intern (fst opt) var fa @@ fun g -> Lazy.force p g
@@ -402,6 +403,7 @@ module W = struct
   let rec encode : type a. conf -> tag option -> a -> a asn -> Writer.t
   = fun conf tag a -> function
 
+    | Iso_with_strict (_, g, _, asn) -> encode conf tag (g a) asn
     | Iso (_, g, _, asn) -> encode conf tag (g a) asn
 
     | Fix (fa, _) as fix -> encode conf tag a (fa fix)

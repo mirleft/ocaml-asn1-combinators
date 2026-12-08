@@ -2,7 +2,7 @@
    See LICENSE.md. *)
 
 let octets = Alcotest.testable Ohex.pp String.equal
-let err = Alcotest.testable Asn.pp_error (fun (`Parse _) (`Parse _) -> true)
+let err = Alcotest.testable Asn.pp_error (fun _ _ -> true) (* TODO: more fine-grained? *)
 let dec t = Alcotest.(result (pair t octets) err)
 let testable ?(pp = fun ppf _ -> Fmt.pf ppf "*shrug*") ?(cmp = (=)) () =
   Alcotest.testable pp cmp

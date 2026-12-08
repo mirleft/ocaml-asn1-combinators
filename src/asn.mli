@@ -348,7 +348,7 @@ module S : sig
   (** {1 Errors} *)
 
   (* XXX repeats *)
-  val error : [ `Parse of string ] -> 'a
+  val error : [ `Parse of string | `Eof of string ] -> 'a
   (** [error err] aborts parsing with the {{!error}[error]} [err].
 
       Aborting the parse is useful, for example, in the [f] argument to
@@ -393,7 +393,7 @@ val encode_into : 'a codec -> 'a -> (int * (bytes -> unit))
     encoded with [codec], and [f] is a function that will write the encoded [x]
     to the first [n] bytes of the provided [bytes]. *)
 
-type error = [ `Parse of string ]
+type error = [ `Parse of string | `Eof of string ]
 (** Parse errors. *)
 
 val pp_error : Format.formatter -> error -> unit

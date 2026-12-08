@@ -155,7 +155,7 @@ module R = struct
 
     let parse cfg cs =
       try node cfg cs 0 with Invalid_argument msg ->
-        parse_error "Unexpected EOF (msg %s): %a" msg pp_octets cs
+        raise (Parse_error (`Eof (strf  "message %s, data %a" msg pp_octets cs)))
   end
 
 

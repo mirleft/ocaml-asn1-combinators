@@ -12,7 +12,7 @@ build: [ ["dune" "subst"] {dev}
          ["dune" "runtest" "-p" name "-j" jobs] {with-test} ]
 depends: [
   "ocaml" {>="4.13.0"}
-  "dune" {>= "1.2.0"}
+  "dune" {>= "1.4.0"}
   "ptime" {>= "0.8.6"}
   "alcotest" {with-test & >= "0.8.1"}
   "ohex" {with-test & >= "0.2.0"}

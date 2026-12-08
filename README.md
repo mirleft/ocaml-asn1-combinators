@@ -17,5 +17,7 @@ asn1-combinators is distributed under the ISC license.
 
 [doc]: https://mirleft.github.io/ocaml-asn1-combinators/doc
 
-[![Build Status](https://travis-ci.org/mirleft/ocaml-asn1-combinators.svg?branch=master)](https://travis-ci.org/mirleft/ocaml-asn1-combinators)
+## AI
 
+Contributions involving AI must comply with the rules set out [here](./AI.md).
+If they do not comply, we reserve the right to reject your contribution.

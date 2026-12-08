@@ -123,7 +123,7 @@ module R = struct
   end
 
   module Gen = struct
-    let eof1 off cs = String.length cs - off = 0
+    let eof1 ~pos off _cs = off = pos
     and eof2 off cs = String.get_uint16_be cs off = 0
 
     let split_off cs off n =
@@ -144,9 +144,8 @@ module R = struct
           let hd, off = split_off cs off n in
           G.Prim (tag, hd), off
       | Constructed n ->
-          let hd, off = split_off cs off n in
-          let gs, _ = children cfg eof1 [] hd 0 in
-          G.Cons (tag, gs), off
+          let gs', _ = children cfg (eof1 ~pos:(off + n)) [] cs off in
+          G.Cons (tag, gs'), off + n
       | Constructed_indefinite when cfg.strict ->
           parse_error "Constructed indefinite form"
       | Constructed_indefinite ->

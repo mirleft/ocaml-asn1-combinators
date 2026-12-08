@@ -496,6 +496,13 @@ let dec_utc_time () =
       | Ok _ -> Alcotest.failf "expected a failure %u" i)
     bad_der
 
+let no_infinite_recursion () =
+  let test_parser =
+    Asn.S.(fix (fun x -> choice2 (implicit 1 x) (implicit 2 octet_string)))
+  in
+  let encode = Asn.encode (Asn.codec Asn.ber test_parser) in
+  ignore (encode (`C1 (`C2 "a")))
+
 let regression = "Regression", [
   "OID negative in <||", `Quick, negative_oid;
   "OID negative in of_nodes", `Quick, negative_oid2;
@@ -505,6 +512,7 @@ let regression = "Regression", [
   "encode generalized time", `Quick, enc_gen_time;
   "decode generalized time", `Quick, dec_gen_time;
   "decode UTC time", `Quick, dec_utc_time;
+  "avoid infinite recursion", `Quick, no_infinite_recursion;
 ]
 
 let () = Alcotest.run "DER" [

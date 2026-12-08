@@ -1,3 +1,20 @@
+## v0.4.0 (2026-12-08)
+
+* Reduce allocations in nested structure parsing (#60 @hannesm, reported by
+  @DicksonWu654)
+* Defer fix point application to avoid infinite recursion (#58 @hannesm,
+  fixes #47 @Jo-Blade)
+* Time: avoid Scanf, be more strict (especially in DER mode) (#56 @hannesm)
+* API change: report Eof as a distinct error (#57 @hannesm, fixes #46 @Jo-Blade)
+* OID: avoid Scanf, be more strict what is allowed (#54 @hannesm)
+* Boolean: in DER, true is only if all bits are set (#53 @hannesm)
+* Bit_string: in DER, error if unused bits are not 0 (#52 @hannesm)
+* Bit_string_flags: decode error on unknown bits (#51 @hannesm)
+* OID: disallow negative OID (`of_string "2.5.-1"`) (#50 @hannesm)
+* Domain safety: avoid lazy, use a mutable value (#49 @samoht @hannesm)
+* Adapt AI policy from solo5 (#58 @hannesm)
+* Remove unneeded "open Result" (#55 @hannesm)
+
 ## v0.3.3 (2026-09-14)
 * Avoid Format.str_formatter (#48 @hannesm)
 

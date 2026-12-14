@@ -470,10 +470,12 @@ let dec_gen_time () =
     "18133139393130353036 313632323131 2d30303135";
     (* trailing 0 for fractional seconds *)
     "18133030303030313031 303030303030 2e303030 5a";
-    (* frac character after timezone *)
+    (* fraction character after timezone *)
     "18133030303030313031 303030303030 5a 2e313131";
-    (* frac character but empty thereafter *)
+    (* fraction character but empty thereafter *)
     "18103030303030313031 303030303030 2e 5a";
+    (* bad fraction character *)
+    "18113030303030313031 303030303030 2f31 5a";
   ] in
   let c = Asn.codec Asn.der Asn.S.generalized_time in
   List.iteri (fun i x ->

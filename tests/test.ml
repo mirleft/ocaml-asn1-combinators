@@ -476,6 +476,8 @@ let dec_gen_time () =
     "18103030303030313031 303030303030 2e 5a";
     (* bad fraction character *)
     "18113030303030313031 303030303030 2f31 5a";
+    (* trailing data *)
+    "18123030303030313031 303030303030 2f31 5a5a";
   ] in
   let c = Asn.codec Asn.der Asn.S.generalized_time in
   List.iteri (fun i x ->

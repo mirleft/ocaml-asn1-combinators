@@ -470,6 +470,8 @@ module Time = struct
         let frac_start = frac_char + 1 in
         if tz_start > frac_start + 12 then
           parse_error "GeneralizedTime: more than 12 digits for fraction";
+        if tz_start <= frac_start then
+          parse_error "GeneralizedTime: fraction character after time zone";
         let ps = String.sub s frac_start (tz_start - frac_start) in
         if strict && String.get ps (String.length ps - 1) = '0' then
           parse_error "GeneralizedTime: fractions have a trailing 0";

@@ -470,6 +470,14 @@ let dec_gen_time () =
     "18133139393130353036 313632323131 2d30303135";
     (* trailing 0 for fractional seconds *)
     "18133030303030313031 303030303030 2e303030 5a";
+    (* fraction character after timezone *)
+    "18133030303030313031 303030303030 5a 2e313131";
+    (* fraction character but empty thereafter *)
+    "18103030303030313031 303030303030 2e 5a";
+    (* bad fraction character *)
+    "18113030303030313031 303030303030 2f31 5a";
+    (* trailing data *)
+    "18123030303030313031 303030303030 2f31 5a5a";
   ] in
   let c = Asn.codec Asn.der Asn.S.generalized_time in
   List.iteri (fun i x ->
@@ -496,6 +504,18 @@ let dec_utc_time () =
       | Ok _ -> Alcotest.failf "expected a failure %u" i)
     bad_der
 
+let dec_gen_time_ber () =
+  let bad_ber = [
+    (* frac character but empty thereafter, no timezone *)
+    "180f3030303030313031 303030303030 2e";
+  ] in
+  let c = Asn.codec Asn.ber Asn.S.generalized_time in
+  List.iteri (fun i x ->
+      match Asn.decode c (Ohex.decode x) with
+      | Error _ -> ()
+      | Ok _ -> Alcotest.failf "expected a failure %u" i)
+    bad_ber
+
 let no_infinite_recursion () =
   let test_parser =
     Asn.S.(fix (fun x -> choice2 (implicit 1 x) (implicit 2 octet_string)))
@@ -512,6 +532,7 @@ let regression = "Regression", [
   "encode generalized time", `Quick, enc_gen_time;
   "decode generalized time", `Quick, dec_gen_time;
   "decode UTC time", `Quick, dec_utc_time;
+  "decode BER generalized time", `Quick, dec_gen_time_ber;
   "avoid infinite recursion", `Quick, no_infinite_recursion;
 ]
 

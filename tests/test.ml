@@ -500,6 +500,18 @@ let dec_utc_time () =
       | Ok _ -> Alcotest.failf "expected a failure %u" i)
     bad_der
 
+let dec_gen_time_ber () =
+  let bad_ber = [
+    (* frac character but empty thereafter, no timezone *)
+    "180f3030303030313031 303030303030 2e";
+  ] in
+  let c = Asn.codec Asn.ber Asn.S.generalized_time in
+  List.iteri (fun i x ->
+      match Asn.decode c (Ohex.decode x) with
+      | Error _ -> ()
+      | Ok _ -> Alcotest.failf "expected a failure %u" i)
+    bad_ber
+
 let no_infinite_recursion () =
   let test_parser =
     Asn.S.(fix (fun x -> choice2 (implicit 1 x) (implicit 2 octet_string)))
@@ -516,6 +528,7 @@ let regression = "Regression", [
   "encode generalized time", `Quick, enc_gen_time;
   "decode generalized time", `Quick, dec_gen_time;
   "decode UTC time", `Quick, dec_utc_time;
+  "decode BER generalized time", `Quick, dec_gen_time_ber;
   "avoid infinite recursion", `Quick, no_infinite_recursion;
 ]
 

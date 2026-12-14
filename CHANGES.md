@@ -1,3 +1,8 @@
+## v0.4.1 (2026-12-14)
+
+* Avoid exception in GeneralizedTime parser, when frac_char is behind tz_start
+  (#61 @hannesm)
+
 ## v0.4.0 (2026-12-08)
 
 * Reduce allocations in nested structure parsing (#60 @hannesm, reported by

@@ -523,10 +523,30 @@ let no_infinite_recursion () =
   let encode = Asn.encode (Asn.codec Asn.ber test_parser) in
   ignore (encode (`C1 (`C2 "a")))
 
+(* X509 (RFC 5280) only requires supporting OIDs up to 20 elements,
+   but ASN.1 itself doesn't have such limits *)
+let large_oid () =
+  let codec = Asn.codec Asn.der Asn.S.oid in
+  let oid =
+    Asn.OID.of_nodes 1 1 (List.init (1 lsl 20) (fun _ -> 1))
+    |> Option.get
+  in
+  (* encoding is not tail-recursive yet, so construct the encoded string directly.
+     the header here has been created using python's asn1crypto:
+       ObjectIdentifier('1.1' + ('.1' * (1 << 20)).dump()
+   *)
+  let encoded =
+    "\x06\x83\x10\x00\x01\x29" ^ (String.init (1 lsl 20) (fun _ -> '\x01'))
+  in
+  let actual = encoded |> Asn.decode codec in
+  let testable_oid = testable ~pp:Asn.OID.pp () in
+  Alcotest.check' (dec testable_oid) ~msg:"decoded matches original" ~expected:(Ok (oid, "")) ~actual
+
 let regression = "Regression", [
   "OID negative in <||", `Quick, negative_oid;
   "OID negative in of_nodes", `Quick, negative_oid2;
   "OID negative in of_string", `Quick, negative_oid3;
+  "large OID stack usage", `Quick, large_oid;
   "bit flags", `Quick, bit_flags;
   "bit string unused 0", `Quick, bit_string_unused_not_0;
   "encode generalized time", `Quick, enc_gen_time;

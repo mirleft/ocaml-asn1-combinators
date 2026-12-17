@@ -250,10 +250,10 @@ module OID = struct
       Some n -> (n, i) | _ -> parse_error "OID: component out of range"
 
   let of_octets ~strict:_ buf =
-    let rec components buf i = function
+    let[@tail_mod_cons] rec components buf i = function
       0 -> []
     | n -> let (c, i') = int_chain buf i n in
-           c :: components buf i' (n + i - i') in
+           c :: (components[@tailcall]) buf i' (n + i - i') in
     match String.length buf with
       0 -> parse_error "OID: 0 length"
     | n ->
